@@ -1,0 +1,202 @@
+
+# ==========================================
+# Interactive shell
+# ==========================================
+
+[[ -o interactive ]] || return
+
+
+# ==========================================
+# History and shell options
+# ==========================================
+
+HISTSIZE=10000
+SAVEHIST=20000
+HISTFILE="$HOME/.zsh_history"
+
+setopt APPEND_HISTORY
+setopt INC_APPEND_HISTORY
+setopt HIST_IGNORE_DUPS
+setopt HIST_IGNORE_SPACE
+setopt HIST_REDUCE_BLANKS
+setopt SHARE_HISTORY
+
+setopt CHECK_JOBS
+setopt AUTO_CD
+
+
+# ==========================================
+# Environment variables and PATH
+# ==========================================
+
+# Default editors
+export EDITOR="${EDITOR:-vim}"
+export GIT_EDITOR="${GIT_EDITOR:-vim}"
+
+# Homebrew
+if [[ -x /home/linuxbrew/.linuxbrew/bin/brew ]]; then
+    eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
+fi
+
+# Go
+export GOPATH="$HOME/go"
+export PATH="$PATH:/usr/local/go/bin:$GOPATH/bin"
+
+# Node Version Manager
+export NVM_DIR="$HOME/.nvm"
+
+if [[ -s "$NVM_DIR/nvm.sh" ]]; then
+    source "$NVM_DIR/nvm.sh"
+fi
+
+
+# ==========================================
+# WSL directory behavior
+# ==========================================
+
+# Start in home directory if launched from /mnt
+if [[ "$PWD" == /mnt/* ]]; then
+    cd "$HOME"
+fi
+
+
+# ==========================================
+# Command completions
+# ==========================================
+
+autoload -Uz compinit
+compinit
+
+
+# ==========================================
+# Command colors
+# ==========================================
+
+if command -v dircolors >/dev/null 2>&1; then
+    eval "$(dircolors -b)"
+fi
+
+alias ls='ls --color=auto'
+alias grep='grep --color=auto'
+
+
+# ==========================================
+# Aliases
+# ==========================================
+
+# UI
+alias c='clear'
+
+# Navigation
+alias ..='cd ..'
+alias ...='cd ../..'
+
+# ls
+alias ll='ls -lah'
+alias la='ls -A'
+alias l='ls -CF'
+alias lla='ls -lah'
+
+# Docker
+alias dc='docker compose'
+
+dceb() {
+    docker compose exec "$1" bash
+}
+
+
+# ==========================================
+# Prompt colors
+# ==========================================
+
+# Zsh prompt colors
+# Note: %{...%} tells Zsh that these sequences don't occupy columns.
+
+COLOR_RESET='%{\e[0m%}'
+COLOR_USER='%{\e[1;32m%}'     # Green
+COLOR_HOST='%{\e[1;32m%}'     # Green
+COLOR_PATH='%{\e[1;34m%}'     # Blue
+COLOR_GIT='%{\e[1;35m%}'      # Magenta
+COLOR_VENV='%{\e[1;36m%}'     # Cyan
+COLOR_ARROW='%{\e[1;33m%}'    # Yellow
+COLOR_CLOCK='%{\e[0;90m%}'    # Gray
+
+
+# ==========================================
+# Python virtual environment
+# ==========================================
+
+get_venv() {
+    if [[ -n "$VIRTUAL_ENV" ]]; then
+        printf '(%s)' "${VIRTUAL_ENV:t}"
+    fi
+}
+
+
+# ==========================================
+# Git branch and status
+# ==========================================
+
+get_git_branch() {
+    git rev-parse --is-inside-work-tree &>/dev/null || return
+
+    local branch
+    local dirty=""
+
+    branch=$(git symbolic-ref --quiet --short HEAD 2>/dev/null) ||
+        branch=$(git rev-parse --short HEAD 2>/dev/null)
+
+    if [[ -n $(git status --porcelain 2>/dev/null) ]]; then
+        dirty="*"
+    fi
+
+    printf '(%s%s)' "$branch" "$dirty"
+}
+
+
+# ==========================================
+# Prompt
+# ==========================================
+
+get_prompt_path() {
+    if [[ "$PWD" == "$HOME" ]]; then
+        printf '~'
+    elif [[ "$PWD" == "$HOME/"* ]]; then
+        printf '%s' "${PWD#"$HOME"/}"
+    else
+        printf '%s' "$PWD"
+    fi
+}
+
+set_prompt() {
+    local git
+    local venv
+    local clock
+    local path
+
+    git=$(get_git_branch)
+    venv=$(get_venv)
+    clock=$(date '+%H:%M:%S')
+    path=$(get_prompt_path)
+
+    PROMPT="${COLOR_CLOCK}${clock}${COLOR_RESET} "
+
+    if [[ -n "$venv" ]]; then
+        PROMPT+="${COLOR_VENV}${venv}${COLOR_RESET} "
+    fi
+
+    PROMPT+="${COLOR_USER}%n${COLOR_RESET}"
+    PROMPT+="@"
+    PROMPT+="${COLOR_HOST}%m${COLOR_RESET}"
+    PROMPT+=":"
+    PROMPT+="${COLOR_PATH}${path}${COLOR_RESET}"
+
+    if [[ -n "$git" ]]; then
+        PROMPT+=" ${COLOR_GIT}${git}${COLOR_RESET}"
+    fi
+
+    PROMPT+="${COLOR_ARROW} \$ ${COLOR_RESET}"
+}
+
+autoload -Uz add-zsh-hook
+add-zsh-hook precmd set_prompt
