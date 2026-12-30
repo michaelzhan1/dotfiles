@@ -1,0 +1,15 @@
+[core]
+    pager = less -FRX
+[pager]
+    branch = false
+    stash = false
+[init]
+	defaultBranch = main
+[user]
+	email = michaelzhan2001@gmail.com
+	name = Michael Zhan
+[alias]
+    lg = log --graph --abbrev-commit --decorate=short --pretty=oneline --format=format:'%C(bold blue)%h%C(reset) - %C(bold green)(%ar)%C(reset) %C(white)%s%C(reset) %C(dim white)- %an%C(reset)%C(auto)%d%C(reset)' --all
+    fp = fetch --prune
+    lo = log --oneline
+    canoe = commit --amend --no-edit
